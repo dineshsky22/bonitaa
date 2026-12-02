@@ -1,0 +1,23 @@
+{
+  "name": "bonitaa-crm",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Bonitaa Clinic CRM - leads, pipeline, call monitoring and Meta (Lead Ads + Conversions API) integration",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c magenta,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client",
+    "start": "npm run start -w server",
+    "seed:demo": "npm run seed:demo -w server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
