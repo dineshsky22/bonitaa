@@ -10,6 +10,7 @@ import leadsRoutes from './routes/leads.js';
 import callsRoutes from './routes/calls.js';
 import dashboardRoutes from './routes/dashboard.js';
 import metaRoutes, { webhook as metaWebhook } from './routes/meta.js';
+import adminRoutes from './routes/admin.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -34,6 +35,7 @@ app.use('/api/leads', leadsRoutes);
 app.use('/api/calls', callsRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/meta', metaRoutes);
+app.use('/api/admin', adminRoutes);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 
 // Serve the built React app when running as a normal Node server.

@@ -18,7 +18,7 @@ export async function initDb() {
     console.log('[db] using PostgreSQL from DATABASE_URL');
   } else {
     const { PGlite } = await import('@electric-sql/pglite');
-    const dir = path.join(ROOT, 'data', 'pgdata');
+    const dir = process.env.PGLITE_DIR || path.join(ROOT, 'data', 'pgdata');
     fs.mkdirSync(dir, { recursive: true });
     const db = new PGlite(dir);
     await db.waitReady;

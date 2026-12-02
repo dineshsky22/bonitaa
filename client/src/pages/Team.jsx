@@ -61,6 +61,7 @@ export default function Team() {
           </div>
         </div>
         <ChangePassword />
+        {admin && <DemoData onChanged={load} />}
       </div>
       {editing && <UserModal user={editing} onClose={() => setEditing(null)} onSaved={load} />}
     </>
@@ -145,6 +146,89 @@ function UserModal({ user, onClose, onSaved }) {
         </p>
       </form>
     </Modal>
+  );
+}
+
+function DemoData({ onChanged }) {
+  const toast = useToast();
+  const [status, setStatus] = useState(null);
+  const [created, setCreated] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const refresh = useCallback(() => {
+    api('/admin/demo')
+      .then(setStatus)
+      .catch(() => {});
+  }, []);
+  useEffect(refresh, [refresh]);
+
+  const load = async () => {
+    setBusy(true);
+    try {
+      setCreated(await api('/admin/demo', { method: 'POST' }));
+      toast('Demo data added');
+      refresh();
+      onChanged();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clear = async () => {
+    if (!confirm('Delete all demo leads, calls and demo team members? Real data is not touched.')) return;
+    setBusy(true);
+    try {
+      const r = await api('/admin/demo', { method: 'DELETE' });
+      toast(`Removed ${r.leads} demo leads and ${r.users} demo users`);
+      setCreated(null);
+      refresh();
+      onChanged();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!status) return null;
+  const hasDemo = status.leads > 0 || status.users > 0;
+
+  return (
+    <div className="card narrow stack">
+      <div>
+        <h2>Demo data</h2>
+        <p className="muted small" style={{ margin: 0 }}>
+          Sample leads, executives and calls for showing the CRM before real leads arrive. Remove them before going live. Real leads are never touched.
+        </p>
+      </div>
+      {hasDemo && (
+        <div className="small">
+          Currently loaded: <b>{status.leads}</b> demo leads, <b>{status.users}</b> demo team members.
+        </div>
+      )}
+      {created && (
+        <div className="alert alert-ok small">
+          Demo logins: {[...created.executives, created.manager].join(', ')}
+          <br />
+          Password for all of them: <b>{created.password}</b> (shown only once)
+        </div>
+      )}
+      <div className="row gap-sm">
+        {!hasDemo && (
+          <button className="btn btn-primary" disabled={busy || status.total > 0} onClick={load}>
+            {busy ? 'Adding…' : 'Load demo data'}
+          </button>
+        )}
+        {hasDemo && (
+          <button className="btn btn-danger-ghost" disabled={busy} onClick={clear}>
+            {busy ? 'Removing…' : 'Clear demo data'}
+          </button>
+        )}
+        {!hasDemo && status.total > 0 && <span className="muted small">Only available while the CRM has no leads.</span>}
+      </div>
+    </div>
   );
 }
 
