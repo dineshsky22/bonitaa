@@ -49,7 +49,6 @@ export function fromLocalInput(v) {
   return v ? new Date(v).toISOString() : null;
 }
 
-/** Today's date (YYYY-MM-DD) in India time */
 export function todayIST() {
   return new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
 }

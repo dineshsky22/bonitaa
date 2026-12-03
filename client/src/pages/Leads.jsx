@@ -48,7 +48,6 @@ export default function Leads() {
         setLoading(false);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [filterKey]
   );
 
@@ -57,7 +56,7 @@ export default function Leads() {
     load();
   }, [load]);
 
-  useEffect(() => setForm(applied), [filterKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setForm(applied), [filterKey]);
 
   const update = (patch) => {
     const next = new URLSearchParams(params);

@@ -33,7 +33,6 @@ export async function api(path, { method = 'GET', body, raw = false } = {}) {
   return data;
 }
 
-/** Builds "?a=1&b=2", skipping empty values. `true` becomes "1". */
 export function qs(obj) {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(obj || {})) {

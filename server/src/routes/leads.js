@@ -15,7 +15,6 @@ import {
 
 const router = Router();
 
-/** Builds WHERE clauses shared by list, counts and summary. */
 function baseFilters(req, query, params) {
   const where = [];
   const p = (v) => {

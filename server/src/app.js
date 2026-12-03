@@ -53,7 +53,6 @@ app.use((err, _req, res, _next) => {
 });
 
 let ready;
-/** Creates tables and the first admin once per process (or per serverless cold start). */
 export function init() {
   if (!ready) {
     ready = (async () => {

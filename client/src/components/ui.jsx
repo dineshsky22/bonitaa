@@ -126,7 +126,6 @@ export function Empty({ children }) {
   return <div className="empty">{children}</div>;
 }
 
-/** Loads the team list once per mount. */
 export function useUsers() {
   const [users, setUsers] = useState([]);
   useEffect(() => {
