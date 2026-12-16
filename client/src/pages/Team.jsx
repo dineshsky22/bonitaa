@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useToast } from '../toast.jsx';
-import { ROLES } from '../constants.js';
-import { PageHeader, Modal, Field } from '../components/ui.jsx';
+import { ROLES, MENUS, DEFAULT_MENUS, menusOf } from '../constants.js';
+import { PageHeader, Modal, Field, PasswordInput } from '../components/ui.jsx';
 import { fmtDate } from '../utils.js';
 
 export default function Team() {
@@ -32,13 +32,14 @@ export default function Team() {
       <div className="page">
         <div className="card table-card">
           <div className="table-wrap">
-            <table className="table">
+            <table className="table table-cards team-cards">
               <thead>
                 <tr>
                   <th>Name</th>
                   <th>Email</th>
                   <th>Phone</th>
                   <th>Role</th>
+                  <th>Menu access</th>
                   <th className="num">Open leads</th>
                   <th>Status</th>
                   <th>Added</th>
@@ -48,12 +49,23 @@ export default function Team() {
                 {users.map((u) => (
                   <tr key={u.id} className={admin ? '' : 'no-hover'} onClick={admin ? () => setEditing(u) : undefined}>
                     <td className="strong">{u.name}</td>
-                    <td>{u.email}</td>
-                    <td>{u.phone || '—'}</td>
-                    <td>{ROLES[u.role]}</td>
-                    <td className="num">{u.open_leads}</td>
-                    <td>{u.active ? <span className="badge tone-bg-green">Active</span> : <span className="badge tone-bg-gray">Disabled</span>}</td>
-                    <td className="muted">{fmtDate(u.created_at)}</td>
+                    <td className="c-email">{u.email}</td>
+                    <td className="c-phone">{u.phone || '—'}</td>
+                    <td className="c-role">{ROLES[u.role]}</td>
+                    <td className="small c-menus">
+                      {u.role === 'admin' ? (
+                        <span className="muted">Everything</span>
+                      ) : menusOf(u).length ? (
+                        MENUS.filter((m) => menusOf(u).includes(m.key))
+                          .map((m) => m.label)
+                          .join(', ')
+                      ) : (
+                        <span className="tone-red">None</span>
+                      )}
+                    </td>
+                    <td className="num c-open">{u.open_leads}</td>
+                    <td className="c-state">{u.active ? <span className="badge tone-bg-green">Active</span> : <span className="badge tone-bg-gray">Disabled</span>}</td>
+                    <td className="muted c-added">{fmtDate(u.created_at)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -62,6 +74,7 @@ export default function Team() {
         </div>
         <ChangePassword />
         {admin && <DemoData onChanged={load} />}
+        {admin && <SampleCalls />}
       </div>
       {editing && <UserModal user={editing} onClose={() => setEditing(null)} onSaved={load} />}
     </>
@@ -78,17 +91,17 @@ function UserModal({ user, onClose, onSaved }) {
     role: user.role || 'executive',
     active: user.active ?? true,
     password: '',
+    menus: user.id ? menusOf(user) : DEFAULT_MENUS,
   });
+  const toggleMenu = (key) =>
+    setF((s) => ({ ...s, menus: s.menus.includes(key) ? s.menus.filter((m) => m !== key) : [...s.menus, key] }));
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
   const save = async (e) => {
     e.preventDefault();
     try {
       if (isNew) await api('/users', { method: 'POST', body: f });
-      else {
-        const { email, ...rest } = f;
-        await api(`/users/${user.id}`, { method: 'PATCH', body: rest });
-      }
+      else await api(`/users/${user.id}`, { method: 'PATCH', body: f });
       toast(isNew ? 'Team member added' : 'Saved');
       onSaved();
       onClose();
@@ -118,7 +131,7 @@ function UserModal({ user, onClose, onSaved }) {
             <input value={f.name} onChange={set('name')} required autoFocus />
           </Field>
           <Field label="Email (login)">
-            <input type="email" value={f.email} onChange={set('email')} required disabled={!isNew} />
+            <input type="email" value={f.email} onChange={set('email')} required />
           </Field>
           <Field label="Phone">
             <input value={f.phone} onChange={set('phone')} />
@@ -133,16 +146,33 @@ function UserModal({ user, onClose, onSaved }) {
             </select>
           </Field>
           <Field label={isNew ? 'Password' : 'New password'} hint={isNew ? 'At least 6 characters' : 'Leave empty to keep the current password'}>
-            <input type="password" value={f.password} onChange={set('password')} required={isNew} minLength={6} autoComplete="new-password" />
+            <PasswordInput value={f.password} onChange={set('password')} required={isNew} minLength={6} autoComplete="new-password" />
           </Field>
         </div>
+        <fieldset className="menu-access">
+          <legend className="field-label">Menu access</legend>
+          {f.role === 'admin' ? (
+            <p className="muted small">Admins see every menu, including Team and Meta integration.</p>
+          ) : (
+            <>
+              <div className="menu-access-list">
+                {MENUS.map((m) => (
+                  <label key={m.key} className="check">
+                    <input type="checkbox" checked={f.menus.includes(m.key)} onChange={() => toggleMenu(m.key)} /> {m.label}
+                  </label>
+                ))}
+              </div>
+              {!f.menus.length && <p className="tone-red small">With nothing ticked, this person will see no menus after logging in.</p>}
+            </>
+          )}
+        </fieldset>
         {!isNew && (
           <label className="check">
             <input type="checkbox" checked={f.active} onChange={set('active')} /> Account active (can log in and receive leads)
           </label>
         )}
         <p className="muted small">
-          Executives see only their own leads. Sales managers see everything and can assign leads. Admins can also manage the team and Meta settings.
+          Executives see only their own leads and calls. Sales managers see everyone's leads and can assign them. Team and Meta integration are for admins only.
         </p>
       </form>
     </Modal>
@@ -232,6 +262,53 @@ function DemoData({ onChanged }) {
   );
 }
 
+function SampleCalls() {
+  const toast = useToast();
+  const [count, setCount] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api('/admin/demo-calls')
+      .then((r) => setCount(r.calls))
+      .catch(() => {});
+  }, []);
+
+  const run = async (method) => {
+    setBusy(true);
+    try {
+      const r = await api('/admin/demo-calls', { method });
+      setCount(method === 'POST' ? r.calls : 0);
+      toast(method === 'POST' ? `${r.calls} sample calls added` : `${r.calls} sample calls removed`);
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (count === null) return null;
+  return (
+    <div className="card narrow stack">
+      <div>
+        <h2>Sample calls</h2>
+        <p className="muted small" style={{ margin: 0 }}>
+          Made-up calls with AI summaries for showing the Call monitoring page. They are not linked to any lead. Remove them before going live.
+        </p>
+      </div>
+      <div className="row gap-sm">
+        <button className="btn btn-primary" disabled={busy} onClick={() => run('POST')}>
+          {count ? 'Refresh for today' : 'Load sample calls'}
+        </button>
+        {count > 0 && (
+          <button className="btn btn-danger-ghost" disabled={busy} onClick={() => run('DELETE')}>
+            Remove {count} sample calls
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ChangePassword() {
   const toast = useToast();
   const [f, setF] = useState({ current: '', next: '' });
@@ -250,10 +327,10 @@ function ChangePassword() {
       <h2>Change my password</h2>
       <div className="grid-2">
         <Field label="Current password">
-          <input type="password" value={f.current} onChange={(e) => setF((s) => ({ ...s, current: e.target.value }))} required autoComplete="current-password" />
+          <PasswordInput value={f.current} onChange={(e) => setF((s) => ({ ...s, current: e.target.value }))} required autoComplete="current-password" />
         </Field>
         <Field label="New password">
-          <input type="password" value={f.next} onChange={(e) => setF((s) => ({ ...s, next: e.target.value }))} required minLength={6} autoComplete="new-password" />
+          <PasswordInput value={f.next} onChange={(e) => setF((s) => ({ ...s, next: e.target.value }))} required minLength={6} autoComplete="new-password" />
         </Field>
       </div>
       <div>

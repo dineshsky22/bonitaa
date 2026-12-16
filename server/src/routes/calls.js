@@ -1,16 +1,28 @@
 import { Router } from 'express';
 import { q, httpError } from '../db.js';
+import { requireMenu } from '../auth.js';
 import { istDateStr, istDayStart, addDays, istHour } from '../constants.js';
 
 const router = Router();
+router.use(requireMenu('calls'));
 
 const DAILY_TARGET_CALLS = 40; // per executive, used for the call score
 
 function emptyBucket(key) {
-  return { key, calls: 0, connected: 0, talk_sec: 0, taps: 0, missed: 0, missed_open: 0, notes: 0, execs: new Set() };
+  return {
+    key, calls: 0, connected: 0, talk_sec: 0, taps: 0, missed: 0, missed_open: 0, notes: 0, execs: new Set(),
+    from_phone: 0, no_recording: 0, ai_reports: 0, ai_score_sum: 0, red_flags: 0,
+  };
 }
 
 function addCall(b, c) {
+  if (c.source === 'phone' && c.outcome !== 'tap') b.from_phone++;
+  if (c.rec_status === 'missing') b.no_recording++;
+  if (c.ai_score != null) {
+    b.ai_reports++;
+    b.ai_score_sum += c.ai_score;
+  }
+  b.red_flags += c.red_flags || 0;
   if (c.outcome === 'tap') b.taps++;
   else if (c.outcome === 'missed') {
     b.missed++;
@@ -38,8 +50,14 @@ function score(b, execDays) {
 }
 
 function finish(b, execsTotal, execDays) {
-  const { execs, ...rest } = b;
-  return { ...rest, execs_calling: execs.size, execs_total: execsTotal, score: score(b, execDays) };
+  const { execs, ai_score_sum, ...rest } = b;
+  return {
+    ...rest,
+    execs_calling: execs.size,
+    execs_total: execsTotal,
+    score: score(b, execDays),
+    ai_avg: b.ai_reports ? Math.round((ai_score_sum / b.ai_reports) * 10) / 10 : null,
+  };
 }
 
 async function loadCalls(req, from, to) {
@@ -54,8 +72,12 @@ async function loadCalls(req, from, to) {
   }
   return q(
     `SELECT c.id, c.lead_id, c.user_id, c.outcome, c.direction, c.duration_sec, c.notes, c.returned, c.called_at,
-            l.name AS lead_name, l.phone AS lead_phone, u.name AS user_name
+            c.source, c.rec_status, c.ai_score, c.ai_outcome, c.red_flags,
+            coalesce(l.name, c.demo_name) AS lead_name, coalesce(l.phone, c.phone) AS lead_phone, u.name AS user_name,
+            c.demo_name IS NOT NULL AS sample,
+            coalesce(r.report->>'summary', r.transcript->>'summary') AS ai_summary, r.report->>'next_action' AS ai_next, r.report->>'follow_up_date' AS ai_follow_up
      FROM calls c LEFT JOIN leads l ON l.id = c.lead_id LEFT JOIN users u ON u.id = c.user_id
+       LEFT JOIN call_recordings r ON r.call_id = c.id
      WHERE c.called_at >= $1 AND c.called_at < $2 ${extra}
      ORDER BY c.called_at`,
     params
@@ -73,8 +95,8 @@ router.get('/stats', async (req, res) => {
 
   const execRows =
     req.user.role === 'executive'
-      ? [{ id: req.user.id, name: req.user.name }]
-      : await q(`SELECT id, name FROM users WHERE role = 'executive' AND active ORDER BY name`);
+      ? await q(`SELECT id, name, phone_synced_at, phone_permission, phone_recorder FROM users WHERE id = $1`, [req.user.id])
+      : await q(`SELECT id, name, phone_synced_at, phone_permission, phone_recorder FROM users WHERE role = 'executive' AND (active OR email LIKE '%@sample.bonitaa') ORDER BY name`);
   const execsTotal = execRows.length;
 
   const calls = await loadCalls(req, from, to);
@@ -87,6 +109,7 @@ router.get('/stats', async (req, res) => {
 
   const total = emptyBucket('total');
   const prev = emptyBucket('prev');
+  const phoneOf = new Map(execRows.map((e) => [e.id, { synced_at: e.phone_synced_at, permission: e.phone_permission, recorder: e.phone_recorder }]));
   const perExec = new Map(execRows.map((e) => [e.id, { ...emptyBucket(e.id), name: e.name }]));
 
   for (const c of calls) {
@@ -112,16 +135,25 @@ router.get('/stats', async (req, res) => {
     previous: finish(prev, execsTotal, execsTotal * days),
     buckets: [...buckets.values()].map((b) => finish(b, execsTotal, view === 'day' ? execsTotal / 14 : execsTotal)),
     executives: [...perExec.values()]
-      .map((e) => ({ ...finish(e, 1, days), id: e.key, name: e.name, first_call: e.first_call || null, last_call: e.last_call || null }))
+      .map((e) => ({
+        ...finish(e, 1, days),
+        id: e.key,
+        name: e.name,
+        first_call: e.first_call || null,
+        last_call: e.last_call || null,
+        phone: phoneOf.get(e.key) || null,
+      }))
       .sort((a, b) => b.calls - a.calls),
   });
 });
 
 router.get('/', async (req, res) => {
+  // One day with ?date=, otherwise the last 7 days. ?connected=1 keeps only calls where someone talked.
   const date = req.query.date;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) throw httpError(400, 'date=YYYY-MM-DD is required');
-  const calls = await loadCalls(req, istDayStart(date), istDayStart(addDays(date, 1)));
-  res.json(calls.reverse());
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw httpError(400, 'date must be YYYY-MM-DD');
+  const end = date || istDateStr();
+  const calls = await loadCalls(req, istDayStart(date || addDays(end, -6)), istDayStart(addDays(end, 1)));
+  res.json(calls.filter((c) => req.query.connected !== '1' || c.outcome === 'connected').reverse());
 });
 
 export default router;

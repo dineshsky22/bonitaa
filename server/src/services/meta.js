@@ -41,7 +41,24 @@ async function graphGet(s, pathPart, params, token) {
   return body;
 }
 
-const pageToken = (s) => s.meta_page_token || s.meta_access_token;
+// Lead forms, leads and page subscriptions need a Page access token. A System User or user
+// token is exchanged for the Page's own token; a Page token returns itself.
+const pageTokenCache = new Map();
+
+async function pageToken(s) {
+  const token = s.meta_page_token || s.meta_access_token;
+  if (!token || !s.meta_page_id) return token;
+  const key = `${s.meta_page_id}:${token}`;
+  if (pageTokenCache.has(key)) return pageTokenCache.get(key);
+  try {
+    const res = await graphGet(s, s.meta_page_id, { fields: 'access_token' }, token);
+    const resolved = res.access_token || token;
+    pageTokenCache.set(key, resolved);
+    return resolved;
+  } catch {
+    return token; // the real call will report the error
+  }
+}
 
 /* ----------------------------- Conversions API ----------------------------- */
 
@@ -145,7 +162,7 @@ export function mapMetaLead(ml, formName) {
 
 export async function ingestLeadgenId(leadgenId) {
   const s = await getSettings();
-  const token = pageToken(s);
+  const token = await pageToken(s);
   if (!token) throw new Error('Page access token is not set');
   const ml = await graphGet(s, leadgenId, { fields: LEAD_FIELDS }, token);
   const result = await createLead(mapMetaLead(ml), null, { skipDuplicates: false });
@@ -179,7 +196,7 @@ export function verifySignature(rawBody, header, appSecret) {
 export async function listForms() {
   const s = await getSettings();
   if (!s.meta_page_id) throw new Error('Facebook Page ID is not set');
-  const token = pageToken(s);
+  const token = await pageToken(s);
   if (!token) throw new Error('Page access token is not set');
   const res = await graphGet(s, `${s.meta_page_id}/leadgen_forms`, { fields: 'id,name,status,leads_count', limit: '100' }, token);
   return res.data || [];
@@ -187,7 +204,7 @@ export async function listForms() {
 
 export async function syncForms(formIds, { maxPages = 10 } = {}) {
   const s = await getSettings();
-  const token = pageToken(s);
+  const token = await pageToken(s);
   if (!token) throw new Error('Page access token is not set');
   let fetched = 0;
   let added = 0;
@@ -221,11 +238,12 @@ export async function syncForms(formIds, { maxPages = 10 } = {}) {
 export async function subscribePage() {
   const s = await getSettings();
   if (!s.meta_page_id) throw new Error('Facebook Page ID is not set');
-  if (!s.meta_page_token) throw new Error('Page access token is required to subscribe the page');
+  const token = await pageToken(s);
+  if (!token) throw new Error('Page access token is not set');
   const res = await fetch(graphUrl(s, `${s.meta_page_id}/subscribed_apps`), {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ subscribed_fields: 'leadgen', access_token: s.meta_page_token }),
+    body: new URLSearchParams({ subscribed_fields: 'leadgen', access_token: token }),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok || json.error) throw new Error(json.error?.message || `HTTP ${res.status}`);

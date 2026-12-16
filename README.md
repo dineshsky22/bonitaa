@@ -18,12 +18,12 @@ npm run build        # builds the UI
 npm start            # UI and API at http://localhost:4000
 ```
 
-First login: `admin@bonitaa.local` / `admin123`. Change this password from **Team › Change my password**. You can set a different first admin in `.env` before the first run (copy `.env.example` to `.env`).
+First login: `admin@bonitaa` / `admin123`. Change this password from **Team › Change my password**. You can set a different first admin in `.env` before the first run (copy `.env.example` to `.env`).
 
 Optional demo data (4 executives, a manager and 80 leads; it only runs on an empty database):
 
 ```bash
-npm run seed:demo    # executives: priya@bonitaa.local ... password demo123
+npm run seed:demo    # executives: priya@bonitaa ... password demo123
 ```
 
 To use a real PostgreSQL server, set `DATABASE_URL` in `.env`. The tables are created automatically.

@@ -11,6 +11,7 @@ import callsRoutes from './routes/calls.js';
 import dashboardRoutes from './routes/dashboard.js';
 import metaRoutes, { webhook as metaWebhook } from './routes/meta.js';
 import adminRoutes from './routes/admin.js';
+import phoneRoutes, { APK_FILE } from './routes/phone.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -26,6 +27,11 @@ app.use(
 );
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
+// The executives' Android app (public link, so it can be opened on the phone).
+app.get('/download/bonitaa-crm.apk', (_req, res) => {
+  if (!fs.existsSync(APK_FILE)) return res.status(404).send('The app is not available yet.');
+  res.download(APK_FILE, 'bonitaa-crm.apk');
+});
 app.use('/api/meta/webhook', metaWebhook); // public: called by Meta
 app.use('/api/auth', authRoutes);
 
@@ -36,6 +42,7 @@ app.use('/api/calls', callsRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/meta', metaRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/phone', phoneRoutes);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 
 // Serve the built React app when running as a normal Node server.

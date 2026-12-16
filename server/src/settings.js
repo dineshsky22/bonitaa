@@ -10,9 +10,11 @@ const ENV_FALLBACK = {
   meta_app_secret: 'META_APP_SECRET',
   meta_verify_token: 'META_VERIFY_TOKEN',
   meta_graph_version: 'META_GRAPH_VERSION',
+  gemini_api_key: 'GEMINI_API_KEY',
+  anthropic_api_key: 'ANTHROPIC_API_KEY',
 };
 
-export const SECRET_KEYS = ['meta_access_token', 'meta_page_token', 'meta_app_secret'];
+export const SECRET_KEYS = ['meta_access_token', 'meta_page_token', 'meta_app_secret', 'gemini_api_key', 'anthropic_api_key'];
 
 let cache = null;
 

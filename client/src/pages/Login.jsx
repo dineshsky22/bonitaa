@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../auth.jsx';
+import { PasswordInput } from '../components/ui.jsx';
+import { phoneApp } from '../api.js';
 
 export default function Login() {
   const { login } = useAuth();
@@ -34,12 +36,17 @@ export default function Login() {
         </label>
         <label className="field">
           <span className="field-label">Password</span>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+          <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
         </label>
         {error && <div className="alert">{error}</div>}
         <button className="btn btn-primary btn-block" disabled={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
+        {phoneApp() && (
+          <button type="button" className="link-btn small" onClick={() => phoneApp().changeServer()}>
+            Change CRM address
+          </button>
+        )}
       </form>
     </div>
   );

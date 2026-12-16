@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { q, one, httpError } from '../db.js';
-import { requireRole } from '../auth.js';
-import { CLOSED_SQL, STATUSES, STAGES, istDateStr, istDayStart } from '../constants.js';
+import { requireRole, requireMenu } from '../auth.js';
+import { CLOSED_SQL, STATUSES, STAGES, istDateStr, istDayStart, addDays } from '../constants.js';
 import { getSettings } from '../settings.js';
 import {
   LEAD_COLUMNS,
@@ -33,6 +33,10 @@ function baseFilters(req, query, params) {
   }
   if (query.notCalled === '1') where.push('l.first_called_at IS NULL');
   if (query.source) where.push(`l.source = ${p(query.source)}`);
+  // Received-date range in IST, both ends inclusive.
+  const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+  if (isDate(query.from)) where.push(`l.created_at >= ${p(istDayStart(query.from))}`);
+  if (isDate(query.to)) where.push(`l.created_at < ${p(istDayStart(addDays(query.to, 1)))}`);
   return { where, p };
 }
 
@@ -52,7 +56,7 @@ const SORTS = {
   contacted: 'l.last_contacted_at ASC NULLS FIRST',
 };
 
-router.get('/', async (req, res) => {
+router.get('/', requireMenu('leads', 'pipeline'), async (req, res) => {
   const params = [];
   const { where, p } = baseFilters(req, req.query, params);
   tabFilter(req.query.tab, where);
@@ -84,7 +88,7 @@ router.get('/', async (req, res) => {
   res.json({ rows, total, staleDays: Number(settings.stale_days) || 3 });
 });
 
-router.get('/summary', async (req, res) => {
+router.get('/summary', requireMenu('leads', 'dashboard'), async (req, res) => {
   const params = [];
   const { where, p } = baseFilters(req, req.query, params);
   const s = await getSettings();
@@ -114,7 +118,7 @@ router.get('/summary', async (req, res) => {
   res.json({ ...row, not_called_minutes: Number(s.not_called_minutes) || 15 });
 });
 
-router.get('/pipeline', async (req, res) => {
+router.get('/pipeline', requireMenu('pipeline', 'dashboard'), async (req, res) => {
   const params = [];
   const { where } = baseFilters(req, req.query, params);
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
@@ -128,7 +132,7 @@ router.get('/pipeline', async (req, res) => {
   res.json(out);
 });
 
-router.get('/export', async (req, res) => {
+router.get('/export', requireMenu('leads'), async (req, res) => {
   const params = [];
   const { where } = baseFilters(req, req.query, params);
   tabFilter(req.query.tab || 'all', where);
@@ -280,6 +284,19 @@ router.post('/:id/calls', async (req, res) => {
       [outcome, direction, duration, notes, Number(b.call_id), lead.id, req.user.id]
     );
   }
+  // The phone app may already have synced this call: keep its exact result and time, add the notes.
+  let synced = false;
+  if (!call && outcome !== 'missed') {
+    call = await one(
+      `UPDATE calls SET notes = coalesce($1, notes)
+       WHERE id = (SELECT id FROM calls WHERE lead_id = $2 AND user_id = $3 AND source = 'phone' AND outcome <> 'missed'
+                     AND (id = $4 OR (notes IS NULL AND called_at > now() - interval '30 minutes'))
+                   ORDER BY (id = $4) DESC, called_at DESC LIMIT 1)
+       RETURNING *`,
+      [notes, lead.id, req.user.id, Number(b.call_id) || 0]
+    );
+    synced = Boolean(call);
+  }
   if (!call) {
     call = await one(
       `INSERT INTO calls (lead_id, user_id, outcome, direction, duration_sec, notes) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
@@ -296,15 +313,17 @@ router.post('/:id/calls', async (req, res) => {
       await q(`UPDATE calls SET returned = TRUE WHERE lead_id = $1 AND outcome = 'missed' AND NOT returned`, [lead.id]);
     }
   }
-  const mins = Math.floor(duration / 60);
-  const label = { connected: `Call connected (${mins}m ${duration % 60}s)`, not_connected: 'Call not connected', missed: 'Missed incoming call' }[outcome];
-  await logActivity(lead.id, req.user.id, 'call', notes ? `${label}: ${notes}` : label);
+  const mins = Math.floor(call.duration_sec / 60);
+  const label = synced
+    ? 'Call notes added'
+    : { connected: `Call connected (${mins}m ${call.duration_sec % 60}s)`, not_connected: 'Call not connected', missed: 'Missed incoming call' }[outcome];
+  if (!synced || notes) await logActivity(lead.id, req.user.id, 'call', notes ? `${label}: ${notes}` : label);
 
   const patch = {};
   if (b.status) patch.status = b.status;
   if (b.follow_up_at !== undefined) patch.follow_up_at = b.follow_up_at;
   if (b.value !== undefined && b.value !== '') patch.value = b.value;
-  if (!patch.status && lead.status === 'new' && outcome !== 'missed') patch.status = outcome === 'connected' ? 'contacted' : 'not_reachable';
+  if (!patch.status && lead.status === 'new' && call.outcome !== 'missed') patch.status = call.outcome === 'connected' ? 'contacted' : 'not_reachable';
   const updated = Object.keys(patch).length ? await updateLead(lead.id, patch, req.user) : lead;
   res.status(201).json({ call, lead: updated });
 });

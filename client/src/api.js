@@ -1,7 +1,22 @@
 const TOKEN_KEY = 'bonitaa_crm_token';
 
+// Inside the Bonitaa CRM Android app, window.BonitaaApp syncs the phone's lead calls with this login.
+export const phoneApp = () => (typeof window !== 'undefined' && window.BonitaaApp) || null;
+const tellApp = (t) => {
+  try {
+    phoneApp()?.setToken(t || '');
+  } catch {
+    // the app bridge is optional
+  }
+};
+
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
-export const setToken = (t) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY));
+export const setToken = (t) => {
+  if (t) localStorage.setItem(TOKEN_KEY, t);
+  else localStorage.removeItem(TOKEN_KEY);
+  tellApp(t);
+};
+if (getToken()) tellApp(getToken());
 
 export async function api(path, { method = 'GET', body, raw = false } = {}) {
   const headers = {};

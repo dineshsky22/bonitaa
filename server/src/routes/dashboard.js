@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import { q } from '../db.js';
+import { requireMenu } from '../auth.js';
 import { CLOSED_SQL, istDateStr, istDayStart, addDays } from '../constants.js';
 
 const router = Router();
+router.use(requireMenu('dashboard'));
 
 router.get('/', async (req, res) => {
   const scope = req.user.role === 'executive' ? 'AND l.assigned_to = $2' : '';

@@ -1,13 +1,15 @@
 // Demo data so the screens can be shown to the client before real leads arrive.
-// Demo leads are tagged with raw = {"demo": true}; demo users use @demo.bonitaa emails.
+// Demo leads are tagged with raw = {"demo": true}; demo users have users.is_demo = TRUE.
 // Both are removed by clearDemo().
 import bcrypt from 'bcryptjs';
 import { q, one, httpError } from '../db.js';
 import { STATUSES, STAGES } from '../constants.js';
 
 const EXEC_NAMES = ['Priya', 'Karthik', 'Divya', 'Arun'];
-export const DEMO_DOMAIN = 'demo.bonitaa';
-const MANAGER_EMAIL = `manager@${DEMO_DOMAIN}`;
+const demoEmail = (name) => `${name.toLowerCase()}@bonitaa`;
+const MANAGER_EMAIL = demoEmail('manager');
+// Also matches demo users made by older versions (name@demo.bonitaa).
+const DEMO_USERS_SQL = `((is_demo AND email NOT LIKE '%@sample.bonitaa') OR email LIKE '%@demo.bonitaa')`; // sample-call executives: demoCalls.js
 
 const FIRST = ['Anitha', 'Ramesh', 'Lakshmi', 'Vignesh', 'Meena', 'Suresh', 'Kavya', 'Sathish', 'Revathi', 'Gokul', 'Nandhini', 'Bala', 'Deepa', 'Hari', 'Janani', 'Mohan'];
 const LAST = ['K', 'R', 'S', 'M', 'Kumar', 'Raj', 'Priya', 'Devi'];
@@ -21,19 +23,23 @@ export async function seedDemo({ password, leadCount = 80 } = {}) {
   const { n } = await one(`SELECT count(*)::int AS n FROM leads`);
   if (n > 0) throw httpError(409, `There are already ${n} leads. Demo data can only be added to an empty CRM.`);
 
+  const emails = [...EXEC_NAMES.map(demoEmail), MANAGER_EMAIL];
+  const taken = await q(`SELECT email FROM users WHERE email = ANY($1) AND NOT is_demo`, [emails]);
+  if (taken.length) throw httpError(409, `These emails belong to real team members: ${taken.map((u) => u.email).join(', ')}`);
+
   const hash = await bcrypt.hash(password, 10);
   const execs = [];
   for (const name of EXEC_NAMES) {
-    const email = `${name.toLowerCase()}@${DEMO_DOMAIN}`;
+    const email = demoEmail(name);
     const u = await one(
-      `INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, 'executive')
+      `INSERT INTO users (name, email, password_hash, role, is_demo) VALUES ($1, $2, $3, 'executive', TRUE)
        ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, active = TRUE RETURNING id`,
       [name, email, hash]
     );
     execs.push(u.id);
   }
   await q(
-    `INSERT INTO users (name, email, password_hash, role) VALUES ('Sales Manager (demo)', $1, $2, 'manager')
+    `INSERT INTO users (name, email, password_hash, role, is_demo) VALUES ('Sales Manager (demo)', $1, $2, 'manager', TRUE)
      ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, active = TRUE`,
     [MANAGER_EMAIL, hash]
   );
@@ -90,20 +96,20 @@ export async function seedDemo({ password, leadCount = 80 } = {}) {
 
   return {
     leads: leadCount,
-    executives: EXEC_NAMES.map((n) => `${n.toLowerCase()}@${DEMO_DOMAIN}`),
+    executives: EXEC_NAMES.map(demoEmail),
     manager: MANAGER_EMAIL,
   };
 }
 
 export async function clearDemo() {
   const leads = await q(`DELETE FROM leads WHERE raw->>'demo' = 'true' RETURNING id`);
-  const users = await q(`DELETE FROM users WHERE email LIKE $1 RETURNING id`, [`%@${DEMO_DOMAIN}`]);
+  const users = await q(`DELETE FROM users WHERE ${DEMO_USERS_SQL} RETURNING id`);
   return { leads: leads.length, users: users.length };
 }
 
 export async function demoStatus() {
   const { leads } = await one(`SELECT count(*)::int AS leads FROM leads WHERE raw->>'demo' = 'true'`);
-  const { users } = await one(`SELECT count(*)::int AS users FROM users WHERE email LIKE $1`, [`%@${DEMO_DOMAIN}`]);
+  const { users } = await one(`SELECT count(*)::int AS users FROM users WHERE ${DEMO_USERS_SQL}`);
   const { total } = await one(`SELECT count(*)::int AS total FROM leads`);
   return { leads, users, total };
 }

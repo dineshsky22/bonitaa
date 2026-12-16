@@ -4,6 +4,7 @@ import { useAuth, isManager } from '../auth.jsx';
 import { useToast } from '../toast.jsx';
 import { STATUSES, STAGES } from '../constants.js';
 import { StatusBadge, StageBadge, SourceBadge, Field } from './ui.jsx';
+import CallReport, { RecBadge } from './CallReport.jsx';
 import { fmtDateTime, toLocalInput, fromLocalInput, duration, waPhone, inr } from '../utils.js';
 
 export default function LeadDrawer({ id, users, onClose, onChanged }) {
@@ -15,6 +16,7 @@ export default function LeadDrawer({ id, users, onClose, onChanged }) {
   const [edit, setEdit] = useState(null);
   const [log, setLog] = useState({ outcome: 'connected', duration_min: '', status: '', follow_up_at: '', notes: '' });
   const [busy, setBusy] = useState(false);
+  const [reportId, setReportId] = useState(null);
 
   const load = useCallback(() => {
     api(`/leads/${id}`)
@@ -323,6 +325,12 @@ export default function LeadDrawer({ id, users, onClose, onChanged }) {
                         <div>
                           <strong>{callLabel(c)}</strong>
                           {c.outcome === 'connected' && <span className="muted"> · {duration(c.duration_sec)}</span>}
+                          {c.source === 'phone' && <span title="From the phone"> 📱</span>} <RecBadge call={c} />
+                          {c.outcome !== 'tap' && (
+                            <button className="link-btn small" onClick={() => setReportId(c.id)}>
+                              {c.ai_score != null ? 'View report' : c.outcome === 'connected' ? 'Recording' : 'Details'}
+                            </button>
+                          )}
                         </div>
                         {c.notes && <div className="small">{c.notes}</div>}
                         <div className="muted small">
@@ -354,6 +362,7 @@ export default function LeadDrawer({ id, users, onClose, onChanged }) {
           </>
         )}
       </aside>
+      {reportId && <CallReport callId={reportId} onClose={() => setReportId(null)} onChanged={load} />}
     </div>
   );
 }

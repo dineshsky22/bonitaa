@@ -38,3 +38,5 @@ export function AuthProvider({ children }) {
 export const useAuth = () => useContext(AuthCtx);
 
 export const isManager = (user) => user && (user.role === 'admin' || user.role === 'manager');
+export const isAdmin = (user) => user?.role === 'admin';
+export const canSee = (user, menu) => Boolean(user?.menus?.includes(menu));

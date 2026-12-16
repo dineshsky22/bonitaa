@@ -39,6 +39,9 @@ export const DEFAULT_SETTINGS = {
   auto_assign: 'false',
   meta_capi_enabled: 'false',
   meta_graph_version: 'v23.0',
+  call_ai_enabled: 'true',
+  gemini_model: 'gemini-3.6-flash',
+  call_audio_keep_days: '90',
 };
 
 // India has no daylight saving, so a fixed +05:30 offset is safe.
@@ -56,4 +59,19 @@ export function addDays(dateStr, n) {
 }
 export function istHour(d) {
   return new Date(new Date(d).getTime() + IST_MS).getUTCHours();
+}
+
+/* Menu access. Admins see every menu. Team and Meta integration stay admin-only because they
+ * control logins, tokens and secrets. Other users get the menus an admin ticks for them, or
+ * their role's defaults when nothing has been chosen. */
+export const GRANTABLE_MENUS = ['dashboard', 'leads', 'pipeline', 'calls'];
+export const ADMIN_MENUS = [...GRANTABLE_MENUS, 'team', 'meta'];
+export const DEFAULT_MENUS = ['dashboard', 'leads', 'pipeline'];
+
+export function userMenus(user) {
+  if (!user) return [];
+  if (user.role === 'admin') return ADMIN_MENUS;
+  if (user.menus == null) return DEFAULT_MENUS;
+  const list = Array.isArray(user.menus) ? user.menus : String(user.menus).split(',');
+  return GRANTABLE_MENUS.filter((m) => list.includes(m));
 }

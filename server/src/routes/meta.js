@@ -27,6 +27,7 @@ webhook.post('/', async (req, res) => {
 
 /* ------------------------- admin settings & tools ------------------------- */
 const router = Router();
+router.use(requireRole('admin'));
 
 const EDITABLE = [
   'meta_pixel_id',
@@ -46,7 +47,7 @@ const EDITABLE = [
 
 const mask = (v) => (v ? `••••${String(v).slice(-4)}` : '');
 
-router.get('/settings', requireRole('admin', 'manager'), async (req, res) => {
+router.get('/settings', async (req, res) => {
   const s = await getSettings();
   const out = {};
   for (const k of EDITABLE) out[k] = SECRET_KEYS.includes(k) ? mask(s[k]) : s[k] ?? '';
@@ -54,7 +55,7 @@ router.get('/settings', requireRole('admin', 'manager'), async (req, res) => {
   res.json(out);
 });
 
-router.put('/settings', requireRole('admin'), async (req, res) => {
+router.put('/settings', async (req, res) => {
   const values = {};
   for (const k of EDITABLE) {
     if (req.body?.[k] === undefined) continue;
@@ -81,7 +82,7 @@ router.get('/status', async (req, res) => {
   });
 });
 
-router.get('/events', requireRole('admin', 'manager'), async (req, res) => {
+router.get('/events', async (req, res) => {
   res.json(
     await q(
       `SELECT e.*, l.name AS lead_name FROM meta_events e LEFT JOIN leads l ON l.id = e.lead_id ORDER BY e.id DESC LIMIT 100`
@@ -89,7 +90,7 @@ router.get('/events', requireRole('admin', 'manager'), async (req, res) => {
   );
 });
 
-router.post('/test-event', requireRole('admin'), async (req, res) => {
+router.post('/test-event', async (req, res) => {
   const fake = { id: 0, name: 'Test Lead', phone: '9999999999', email: 'test@example.com', city: 'Chennai' };
   const r = await sendCapiEvent(fake, 'Lead', {}, { force: true });
   if (r.skipped) throw httpError(400, r.skipped);
@@ -97,7 +98,7 @@ router.post('/test-event', requireRole('admin'), async (req, res) => {
   res.json(r);
 });
 
-router.get('/forms', requireRole('admin', 'manager'), async (req, res) => {
+router.get('/forms', async (req, res) => {
   try {
     res.json(await listForms());
   } catch (e) {
@@ -105,7 +106,7 @@ router.get('/forms', requireRole('admin', 'manager'), async (req, res) => {
   }
 });
 
-router.post('/sync', requireRole('admin', 'manager'), async (req, res) => {
+router.post('/sync', async (req, res) => {
   const s = await getSettings();
   const ids = (req.body?.form_ids?.length ? req.body.form_ids : (s.meta_form_ids || '').split(','))
     .map((x) => String(x).trim())
@@ -118,7 +119,7 @@ router.post('/sync', requireRole('admin', 'manager'), async (req, res) => {
   }
 });
 
-router.post('/subscribe', requireRole('admin'), async (req, res) => {
+router.post('/subscribe', async (req, res) => {
   try {
     res.json(await subscribePage());
   } catch (e) {

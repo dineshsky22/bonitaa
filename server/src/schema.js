@@ -10,6 +10,14 @@ CREATE TABLE IF NOT EXISTS users (
   active        BOOLEAN NOT NULL DEFAULT TRUE,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT FALSE;
+-- Comma-separated menu keys; NULL means the role's defaults.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS menus TEXT;
+-- Phone app health: last call-log sync, whether call-log access is allowed, whether a call recorder was found.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_synced_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_permission BOOLEAN;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_recorder BOOLEAN;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_app_version TEXT;
 
 CREATE TABLE IF NOT EXISTS leads (
   id                SERIAL PRIMARY KEY,
@@ -59,6 +67,43 @@ CREATE TABLE IF NOT EXISTS calls (
 );
 CREATE INDEX IF NOT EXISTS calls_called_at_idx ON calls (called_at);
 CREATE INDEX IF NOT EXISTS calls_lead_idx ON calls (lead_id);
+-- Calls synced from the executive's phone (Android app): the phone's call-log id, the number, and
+-- the state of the recording / AI call report.
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'manual';
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS phone_call_id TEXT;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS phone TEXT;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS rec_status TEXT;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS ai_score INT;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS ai_outcome TEXT;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS red_flags INT NOT NULL DEFAULT 0;
+-- Customer name of a sample call (see services/demoCalls.js); NULL for every real call.
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS demo_name TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS calls_phone_call_idx ON calls (user_id, phone_call_id);
+
+CREATE TABLE IF NOT EXISTS call_recordings (
+  call_id          INT PRIMARY KEY REFERENCES calls(id) ON DELETE CASCADE,
+  file             TEXT,
+  mime             TEXT,
+  bytes            INT NOT NULL DEFAULT 0,
+  source_name      TEXT,
+  uploaded_by      INT REFERENCES users(id) ON DELETE SET NULL,
+  uploaded_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  -- queued | transcribing | reporting | done | failed | waiting_key
+  status           TEXT NOT NULL DEFAULT 'queued',
+  attempts         INT NOT NULL DEFAULT 0,
+  next_try_at      TIMESTAMPTZ,
+  error            TEXT,
+  language         TEXT,
+  transcript       JSONB,
+  report           JSONB,
+  stt_model        TEXT,
+  report_model     TEXT,
+  input_tokens     INT,
+  output_tokens    INT,
+  done_at          TIMESTAMPTZ,
+  audio_deleted_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS call_recordings_status_idx ON call_recordings (status);
 
 CREATE TABLE IF NOT EXISTS activities (
   id         SERIAL PRIMARY KEY,

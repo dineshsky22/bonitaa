@@ -46,3 +46,13 @@ export const SOURCES = {
 };
 
 export const ROLES = { admin: 'Admin', manager: 'Sales manager', executive: 'Executive' };
+
+/* Menus an admin can give to other users; Team and Meta integration are admin-only. */
+export const MENUS = [
+  { key: 'dashboard', label: 'Dashboard', path: '/' },
+  { key: 'leads', label: 'Leads', path: '/leads' },
+  { key: 'pipeline', label: 'Pipeline', path: '/pipeline' },
+  { key: 'calls', label: 'Call monitoring', path: '/calls' },
+];
+export const DEFAULT_MENUS = ['dashboard', 'leads', 'pipeline'];
+export const menusOf = (u) => (u.role === 'admin' ? MENUS.map((m) => m.key) : u.menus == null ? DEFAULT_MENUS : String(u.menus).split(',').filter(Boolean));

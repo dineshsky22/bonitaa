@@ -2,6 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { q, one } from '../db.js';
 import { signToken, requireAuth } from '../auth.js';
+import { userMenus } from '../constants.js';
 
 const router = Router();
 
@@ -28,7 +29,7 @@ router.post('/login', async (req, res) => {
   }
   attempts.delete(key);
   const { password_hash, ...safe } = user;
-  res.json({ token: signToken(user), user: safe });
+  res.json({ token: signToken(user), user: { ...safe, menus: userMenus(user) } });
 });
 
 router.get('/me', requireAuth, (req, res) => res.json({ user: req.user }));
