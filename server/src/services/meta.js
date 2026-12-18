@@ -202,7 +202,7 @@ export async function listForms() {
   return res.data || [];
 }
 
-export async function syncForms(formIds, { maxPages = 10 } = {}) {
+export async function syncForms(formIds, { maxPages = 10, quiet = false } = {}) {
   const s = await getSettings();
   const token = await pageToken(s);
   if (!token) throw new Error('Page access token is not set');
@@ -231,8 +231,29 @@ export async function syncForms(formIds, { maxPages = 10 } = {}) {
       page++;
     } while (next && page < maxPages);
   }
-  await logMeta(null, 'sync', null, true, `Synced ${formIds.length} form(s): ${fetched} fetched, ${added} new`);
+  if (!quiet || added) await logMeta(null, 'sync', null, true, `Synced ${formIds.length} form(s): ${fetched} fetched, ${added} new`);
   return { fetched, added };
+}
+
+/** Checks the saved lead forms for new leads every few minutes, so leads arrive even if a webhook call is missed. */
+export function startMetaAutoSync(minutes = 10) {
+  if (process.env.VERCEL) return;
+  let running = false;
+  const run = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const s = await getSettings();
+      const ids = (s.meta_form_ids || '').split(',').map((x) => x.trim()).filter((x) => /^\d+$/.test(x));
+      if (ids.length) await syncForms(ids, { maxPages: 1, quiet: true });
+    } catch (e) {
+      console.error('[meta auto-sync]', e.message);
+    } finally {
+      running = false;
+    }
+  };
+  setTimeout(run, 60e3).unref();
+  setInterval(run, minutes * 60e3).unref();
 }
 
 export async function subscribePage() {

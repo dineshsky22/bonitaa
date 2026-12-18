@@ -13,10 +13,10 @@ android {
         applicationId = "com.bonitaa.crm"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.1.1"
-        // CRM address the app suggests on first start; it can be changed on the setup screen.
-        buildConfigField("String", "DEFAULT_SERVER", "\"\"")
+        versionCode = 3
+        versionName = "0.2.0"
+        // CRM address the app opens on first start; it can be changed from the login page.
+        buildConfigField("String", "DEFAULT_SERVER", "\"https://bonitaa.spirezen.tech\"")
     }
 
     // Release signing: android/keystore.properties (storeFile, storePassword, keyAlias, keyPassword), never committed.

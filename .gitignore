@@ -5,3 +5,8 @@ data/
 *.log
 
 /apk/*.apk
+
+# Android release signing (keep a safe backup, never commit)
+android/keystore.properties
+*.jks
+*.keystore

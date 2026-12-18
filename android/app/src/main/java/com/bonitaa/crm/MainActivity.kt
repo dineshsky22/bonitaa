@@ -49,7 +49,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         keepClearOfSystemBars()
-        val server = Prefs.server(this)
+        val server = Prefs.server(this) ?: BuildConfig.DEFAULT_SERVER.ifBlank { null }
         if (server == null) showSetup(null) else showWeb(server)
     }
 
