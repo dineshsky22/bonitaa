@@ -3,7 +3,7 @@ import { q, httpError } from '../db.js';
 import { requireRole } from '../auth.js';
 import { background } from '../background.js';
 import { getSettings, saveSettings, SECRET_KEYS } from '../settings.js';
-import { handleWebhook, verifySignature, sendCapiEvent, listForms, syncForms, subscribePage } from '../services/meta.js';
+import { handleWebhook, verifySignature, sendCapiEvent, listForms, syncForms, subscribePage, formIdsToSync } from '../services/meta.js';
 
 /* ---------------- public webhook (Meta calls this, no login) ---------------- */
 export const webhook = Router();
@@ -107,11 +107,10 @@ router.get('/forms', async (req, res) => {
 });
 
 router.post('/sync', async (req, res) => {
-  const s = await getSettings();
-  const ids = (req.body?.form_ids?.length ? req.body.form_ids : (s.meta_form_ids || '').split(','))
+  const ids = (req.body?.form_ids?.length ? req.body.form_ids : await formIdsToSync())
     .map((x) => String(x).trim())
     .filter((x) => /^\d+$/.test(x));
-  if (!ids.length) throw httpError(400, 'Add at least one Lead form ID in Meta settings');
+  if (!ids.length) throw httpError(400, 'No lead forms found. Check the Page ID and token in Meta settings');
   try {
     res.json(await syncForms(ids));
   } catch (e) {

@@ -235,7 +235,21 @@ export async function syncForms(formIds, { maxPages = 10, quiet = false } = {}) 
   return { fetched, added };
 }
 
-/** Checks the saved lead forms for new leads every few minutes, so leads arrive even if a webhook call is missed. */
+/** The saved form IDs plus every active lead form on the Page, so a newly made form is picked up without changing settings. */
+export async function formIdsToSync() {
+  const s = await getSettings();
+  const ids = new Set((s.meta_form_ids || '').split(',').map((x) => x.trim()).filter((x) => /^\d+$/.test(x)));
+  if (s.meta_page_id) {
+    try {
+      for (const f of await listForms()) if (f.status === 'ACTIVE') ids.add(String(f.id));
+    } catch (e) {
+      console.error('[meta forms]', e.message);
+    }
+  }
+  return [...ids];
+}
+
+/** Checks the lead forms for new leads every few minutes, so leads arrive even if a webhook call is missed. */
 export function startMetaAutoSync(minutes = 10) {
   if (process.env.VERCEL) return;
   let running = false;
@@ -243,8 +257,7 @@ export function startMetaAutoSync(minutes = 10) {
     if (running) return;
     running = true;
     try {
-      const s = await getSettings();
-      const ids = (s.meta_form_ids || '').split(',').map((x) => x.trim()).filter((x) => /^\d+$/.test(x));
+      const ids = await formIdsToSync();
       if (ids.length) await syncForms(ids, { maxPages: 1, quiet: true });
     } catch (e) {
       console.error('[meta auto-sync]', e.message);
