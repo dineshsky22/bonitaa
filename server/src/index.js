@@ -7,7 +7,7 @@ const PORT = Number(process.env.PORT) || 4000;
 
 await init();
 await startCallAi();
-startMetaAutoSync();
+startMetaAutoSync(2);
 app.listen(PORT, () => {
   console.log(`\n  Bonitaa CRM API running on http://localhost:${PORT}`);
   if (fs.existsSync(dist)) console.log(`  Open the app at http://localhost:${PORT}\n`);

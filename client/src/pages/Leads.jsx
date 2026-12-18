@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api.js';
 import { useAuth, isManager } from '../auth.jsx';
@@ -39,8 +39,8 @@ export default function Leads() {
   const filterKey = `${tab}|${applied.q}|${applied.exec}|${applied.notCalled}|${applied.source}|${applied.from}|${applied.to}`;
 
   const load = useCallback(
-    async (append = false, offset = 0) => {
-      setLoading(true);
+    async (append = false, offset = 0, quiet = false) => {
+      if (!quiet) setLoading(true);
       try {
         const base = { q: applied.q, exec: applied.exec, notCalled: applied.notCalled, source: applied.source, from: applied.from, to: applied.to };
         const [list, sum] = await Promise.all([
@@ -51,9 +51,9 @@ export default function Leads() {
         setTotal(list.total);
         if (sum) setSummary(sum);
       } catch (e) {
-        toast(e.message, 'error');
+        if (!quiet) toast(e.message, 'error');
       } finally {
-        setLoading(false);
+        if (!quiet) setLoading(false);
       }
     },
     [filterKey]
@@ -62,6 +62,22 @@ export default function Leads() {
   useEffect(() => {
     setSelected(new Set());
     load();
+  }, [load]);
+
+  // New Meta leads show up without a manual reload: every minute, and when the page comes back into view.
+  // Skipped once "Load more" has been used, so the longer list is not cut back to the first page.
+  const rowCount = useRef(0);
+  rowCount.current = rows.length;
+  useEffect(() => {
+    const refresh = () => {
+      if (!document.hidden && rowCount.current <= PAGE) load(false, 0, true);
+    };
+    const timer = setInterval(refresh, 60e3);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [load]);
 
   useEffect(() => setForm(applied), [filterKey]);
