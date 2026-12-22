@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { q, one, httpError } from '../db.js';
 import { requireRole, requireMenu } from '../auth.js';
-import { CLOSED_SQL, STATUSES, STAGES, istDateStr, istDayStart, addDays } from '../constants.js';
+import { CLOSED_SQL, STATUSES, STAGES, NOT_CONNECTED_REASONS, istDateStr, istDayStart, addDays } from '../constants.js';
 import { getSettings } from '../settings.js';
 import {
   LEAD_COLUMNS,
@@ -275,32 +275,33 @@ router.post('/:id/calls', async (req, res) => {
   const direction = outcome === 'missed' ? 'incoming' : b.direction === 'incoming' ? 'incoming' : 'outgoing';
   const duration = outcome === 'connected' ? Math.max(0, Math.round(Number(b.duration_min || 0) * 60 + Number(b.duration_sec || 0))) : 0;
   const notes = b.notes ? String(b.notes).trim() : null;
+  const reason = outcome === 'not_connected' && NOT_CONNECTED_REASONS[b.reason] ? b.reason : null;
 
   let call = null;
   if (b.call_id) {
     call = await one(
-      `UPDATE calls SET outcome = $1, direction = $2, duration_sec = $3, notes = $4
+      `UPDATE calls SET outcome = $1, direction = $2, duration_sec = $3, notes = $4, reason = $8
        WHERE id = $5 AND lead_id = $6 AND user_id = $7 AND outcome = 'tap' RETURNING *`,
-      [outcome, direction, duration, notes, Number(b.call_id), lead.id, req.user.id]
+      [outcome, direction, duration, notes, Number(b.call_id), lead.id, req.user.id, reason]
     );
   }
   // The phone app may already have synced this call: keep its exact result and time, add the notes.
   let synced = false;
   if (!call && outcome !== 'missed') {
     call = await one(
-      `UPDATE calls SET notes = coalesce($1, notes)
+      `UPDATE calls SET notes = coalesce($1, notes), reason = CASE WHEN outcome = 'not_connected' THEN coalesce($5, reason) ELSE reason END
        WHERE id = (SELECT id FROM calls WHERE lead_id = $2 AND user_id = $3 AND source = 'phone' AND outcome <> 'missed'
-                     AND (id = $4 OR (notes IS NULL AND called_at > now() - interval '30 minutes'))
+                     AND (id = $4 OR (notes IS NULL AND reason IS NULL AND called_at > now() - interval '30 minutes'))
                    ORDER BY (id = $4) DESC, called_at DESC LIMIT 1)
        RETURNING *`,
-      [notes, lead.id, req.user.id, Number(b.call_id) || 0]
+      [notes, lead.id, req.user.id, Number(b.call_id) || 0, reason]
     );
     synced = Boolean(call);
   }
   if (!call) {
     call = await one(
-      `INSERT INTO calls (lead_id, user_id, outcome, direction, duration_sec, notes) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [lead.id, req.user.id, outcome, direction, duration, notes]
+      `INSERT INTO calls (lead_id, user_id, outcome, direction, duration_sec, notes, reason) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [lead.id, req.user.id, outcome, direction, duration, notes, reason]
     );
   }
 
@@ -314,10 +315,11 @@ router.post('/:id/calls', async (req, res) => {
     }
   }
   const mins = Math.floor(call.duration_sec / 60);
+  const why = call.reason ? ` (${NOT_CONNECTED_REASONS[call.reason]})` : '';
   const label = synced
-    ? 'Call notes added'
-    : { connected: `Call connected (${mins}m ${call.duration_sec % 60}s)`, not_connected: 'Call not connected', missed: 'Missed incoming call' }[outcome];
-  if (!synced || notes) await logActivity(lead.id, req.user.id, 'call', notes ? `${label}: ${notes}` : label);
+    ? `Call notes added${why}`
+    : { connected: `Call connected (${mins}m ${call.duration_sec % 60}s)`, not_connected: `Call not connected${why}`, missed: 'Missed incoming call' }[outcome];
+  if (!synced || notes || why) await logActivity(lead.id, req.user.id, 'call', notes ? `${label}: ${notes}` : label);
 
   const patch = {};
   if (b.status) patch.status = b.status;

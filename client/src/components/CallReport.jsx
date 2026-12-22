@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, getToken } from '../api.js';
 import { useAuth, isManager } from '../auth.jsx';
 import { useToast } from '../toast.jsx';
-import { STATUSES } from '../constants.js';
+import { STATUSES, CALL_REASON } from '../constants.js';
 import { Modal } from './ui.jsx';
 import { fmtDateTime, duration } from '../utils.js';
 
@@ -135,7 +135,7 @@ export default function CallReport({ callId, onClose, onChanged }) {
       ) : (
         <div className="stack call-report">
           <div className="muted small">
-            {c.direction === 'incoming' ? 'Incoming' : 'Outgoing'} · {c.outcome === 'connected' ? duration(c.duration_sec) : c.outcome.replace('_', ' ')} ·{' '}
+            {c.direction === 'incoming' ? 'Incoming' : 'Outgoing'} · {c.outcome === 'connected' ? duration(c.duration_sec) : c.outcome.replace('_', ' ')}{c.reason ? ` (${CALL_REASON[c.reason] || c.reason})` : ''} ·{' '}
             {c.user_name || '—'} · {fmtDateTime(c.called_at)} · {c.source === 'phone' ? '📱 from the phone' : '✍️ logged by hand'}
           </div>
 

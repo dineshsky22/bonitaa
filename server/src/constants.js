@@ -1,4 +1,6 @@
 export const STATUSES = ['new', 'contacted', 'interested', 'callback', 'not_reachable', 'booked', 'not_interested', 'invalid'];
+// Why a call did not connect, picked by the executive after a "Not connected" call. RNR = ringing, no response.
+export const NOT_CONNECTED_REASONS = { rnr: 'RNR', busy: 'Busy', switched_off: 'Switched off', not_reachable: 'Not reachable', wrong_number: 'Wrong number' };
 export const CLOSED_STATUSES = ['booked', 'not_interested', 'invalid'];
 export const CLOSED_SQL = `('booked','not_interested','invalid')`;
 

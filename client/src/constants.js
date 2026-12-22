@@ -56,3 +56,13 @@ export const MENUS = [
 ];
 export const DEFAULT_MENUS = ['dashboard', 'leads', 'pipeline'];
 export const menusOf = (u) => (u.role === 'admin' ? MENUS.map((m) => m.key) : u.menus == null ? DEFAULT_MENUS : String(u.menus).split(',').filter(Boolean));
+
+// Why a call did not connect (same keys as the server). RNR = ringing, no response.
+export const CALL_REASONS = [
+  { key: 'rnr', label: 'RNR' },
+  { key: 'busy', label: 'Busy' },
+  { key: 'switched_off', label: 'Switched off' },
+  { key: 'not_reachable', label: 'Not reachable' },
+  { key: 'wrong_number', label: 'Wrong number' },
+];
+export const CALL_REASON = Object.fromEntries(CALL_REASONS.map((r) => [r.key, r.label]));

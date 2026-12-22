@@ -1429,6 +1429,9 @@ fieldset {
   padding: 4px 10px;
   font-size: 12.5px;
 }
+.reason-chips {
+  flex-wrap: wrap;
+}
 
 
 /* sidebar extras */

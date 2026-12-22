@@ -78,6 +78,8 @@ ALTER TABLE calls ADD COLUMN IF NOT EXISTS ai_outcome TEXT;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS red_flags INT NOT NULL DEFAULT 0;
 -- Customer name of a sample call (see services/demoCalls.js); NULL for every real call.
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS demo_name TEXT;
+-- Why a call did not connect (rnr, busy, switched_off, not_reachable, wrong_number); NULL otherwise.
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS reason TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS calls_phone_call_idx ON calls (user_id, phone_call_id);
 
 CREATE TABLE IF NOT EXISTS call_recordings (

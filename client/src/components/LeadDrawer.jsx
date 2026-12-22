@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth, isManager } from '../auth.jsx';
 import { useToast } from '../toast.jsx';
-import { STATUSES, STAGES } from '../constants.js';
+import { STATUSES, STAGES, CALL_REASONS, CALL_REASON } from '../constants.js';
 import { StatusBadge, StageBadge, SourceBadge, Field } from './ui.jsx';
 import CallReport, { RecBadge } from './CallReport.jsx';
 import { fmtDateTime, toLocalInput, fromLocalInput, duration, waPhone, inr } from '../utils.js';
@@ -14,7 +14,7 @@ export default function LeadDrawer({ id, users, onClose, onChanged }) {
   const [error, setError] = useState('');
   const [tapId, setTapId] = useState(null);
   const [edit, setEdit] = useState(null);
-  const [log, setLog] = useState({ outcome: 'connected', duration_min: '', status: '', follow_up_at: '', notes: '' });
+  const [log, setLog] = useState({ outcome: 'connected', reason: '', duration_min: '', status: '', follow_up_at: '', notes: '' });
   const [busy, setBusy] = useState(false);
   const [reportId, setReportId] = useState(null);
 
@@ -65,6 +65,7 @@ export default function LeadDrawer({ id, users, onClose, onChanged }) {
         body: {
           call_id: tapId,
           outcome: log.outcome,
+          reason: log.outcome === 'not_connected' ? log.reason || undefined : undefined,
           duration_min: log.duration_min,
           status: log.status || undefined,
           follow_up_at: log.follow_up_at ? fromLocalInput(log.follow_up_at) : undefined,
@@ -72,7 +73,7 @@ export default function LeadDrawer({ id, users, onClose, onChanged }) {
         },
       });
       setTapId(null);
-      setLog({ outcome: 'connected', duration_min: '', status: '', follow_up_at: '', notes: '' });
+      setLog({ outcome: 'connected', reason: '', duration_min: '', status: '', follow_up_at: '', notes: '' });
       toast('Call saved');
       load();
       onChanged?.();
@@ -209,6 +210,23 @@ export default function LeadDrawer({ id, users, onClose, onChanged }) {
                       </button>
                     ))}
                   </div>
+                  {log.outcome === 'not_connected' && (
+                    <div className="field">
+                      <span className="field-label">Reason</span>
+                      <div className="seg seg-sm reason-chips">
+                        {CALL_REASONS.map((r) => (
+                          <button
+                            type="button"
+                            key={r.key}
+                            className={log.reason === r.key ? 'on' : ''}
+                            onClick={() => setLog((s) => ({ ...s, reason: s.reason === r.key ? '' : r.key }))}
+                          >
+                            {r.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div className="grid-2">
                     {log.outcome === 'connected' && (
                       <Field label="Talk time (minutes)">
@@ -370,5 +388,6 @@ export default function LeadDrawer({ id, users, onClose, onChanged }) {
 function callLabel(c) {
   if (c.outcome === 'tap') return 'Call tapped (no result logged)';
   if (c.outcome === 'missed') return c.returned ? 'Missed call (returned)' : 'Missed call (not returned)';
-  return c.outcome === 'connected' ? 'Connected' : 'Not connected';
+  if (c.outcome === 'connected') return 'Connected';
+  return c.reason ? `Not connected · ${CALL_REASON[c.reason] || c.reason}` : 'Not connected';
 }
