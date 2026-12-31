@@ -54,6 +54,12 @@ export function greeting(name) {
   return n ? `Hi ${n},` : 'Hi,';
 }
 
+// Phones open the WhatsApp app (wa.me). Computers open WhatsApp Web: the Windows WhatsApp app
+// turns emoji in a link's text into "�".
+const onPhone = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
 export function waLink(phone, text) {
-  return `https://wa.me/${phone}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+  const t = text ? encodeURIComponent(text) : '';
+  if (onPhone) return `https://wa.me/${phone}${t ? `?text=${t}` : ''}`;
+  return `https://web.whatsapp.com/send?phone=${phone}${t ? `&text=${t}` : ''}`;
 }
