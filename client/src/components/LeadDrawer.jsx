@@ -6,7 +6,7 @@ import { STATUSES, STAGES, CALL_REASONS, CALL_REASON } from '../constants.js';
 import { StatusBadge, StageBadge, SourceBadge, Field } from './ui.jsx';
 import CallReport, { RecBadge } from './CallReport.jsx';
 import { fmtDateTime, toLocalInput, fromLocalInput, duration, waPhone, inr } from '../utils.js';
-import { WA_TEMPLATES, greeting, waLink } from '../whatsapp.js';
+import { WA_TEMPLATES, greeting, waLink, waTarget } from '../whatsapp.js';
 
 export default function LeadDrawer({ id, users, onClose, onChanged }) {
   const { user } = useAuth();
@@ -176,7 +176,7 @@ export default function LeadDrawer({ id, users, onClose, onChanged }) {
                       key={t.key}
                       className="wa-item"
                       href={waLink(waPhone(l.phone), t.text(greeting(l.name)))}
-                      target="_blank"
+                      target={waTarget}
                       rel="noreferrer"
                       onClick={() => setWaOpen(false)}
                     >
@@ -184,7 +184,7 @@ export default function LeadDrawer({ id, users, onClose, onChanged }) {
                       <span className="muted small wa-preview">{t.text(greeting(l.name))}</span>
                     </a>
                   ))}
-                  <a className="wa-item" href={waLink(waPhone(l.phone))} target="_blank" rel="noreferrer" onClick={() => setWaOpen(false)}>
+                  <a className="wa-item" href={waLink(waPhone(l.phone))} target={waTarget} rel="noreferrer" onClick={() => setWaOpen(false)}>
                     <span className="strong">Open chat only</span>
                     <span className="muted small">No message, type your own</span>
                   </a>
