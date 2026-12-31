@@ -6,6 +6,7 @@ import { STATUSES, STAGES, CALL_REASONS, CALL_REASON } from '../constants.js';
 import { StatusBadge, StageBadge, SourceBadge, Field } from './ui.jsx';
 import CallReport, { RecBadge } from './CallReport.jsx';
 import { fmtDateTime, toLocalInput, fromLocalInput, duration, waPhone, inr } from '../utils.js';
+import { WA_TEMPLATES, greeting, waLink } from '../whatsapp.js';
 
 export default function LeadDrawer({ id, users, onClose, onChanged }) {
   const { user } = useAuth();
@@ -17,6 +18,7 @@ export default function LeadDrawer({ id, users, onClose, onChanged }) {
   const [log, setLog] = useState({ outcome: 'connected', reason: '', duration_min: '', status: '', follow_up_at: '', notes: '' });
   const [busy, setBusy] = useState(false);
   const [reportId, setReportId] = useState(null);
+  const [waOpen, setWaOpen] = useState(false);
 
   const load = useCallback(() => {
     api(`/leads/${id}`)
@@ -160,12 +162,34 @@ export default function LeadDrawer({ id, users, onClose, onChanged }) {
                     <button className="btn btn-primary" onClick={startCall}>
                       Call
                     </button>
-                    <a className="btn" href={`https://wa.me/${waPhone(l.phone)}`} target="_blank" rel="noreferrer">
+                    <button className="btn" onClick={() => setWaOpen((o) => !o)} aria-expanded={waOpen}>
                       WhatsApp
-                    </a>
+                    </button>
                   </div>
                 )}
               </div>
+              {l.phone && waOpen && (
+                <div className="wa-menu">
+                  <div className="muted small">Pick a message. WhatsApp opens with it ready, then tap Send.</div>
+                  {WA_TEMPLATES.map((t) => (
+                    <a
+                      key={t.key}
+                      className="wa-item"
+                      href={waLink(waPhone(l.phone), t.text(greeting(l.name)))}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => setWaOpen(false)}
+                    >
+                      <span className="strong">{t.label}</span>
+                      <span className="muted small wa-preview">{t.text(greeting(l.name))}</span>
+                    </a>
+                  ))}
+                  <a className="wa-item" href={waLink(waPhone(l.phone))} target="_blank" rel="noreferrer" onClick={() => setWaOpen(false)}>
+                    <span className="strong">Open chat only</span>
+                    <span className="muted small">No message, type your own</span>
+                  </a>
+                </div>
+              )}
 
               <dl className="facts">
                 <dt>Treatment</dt>
